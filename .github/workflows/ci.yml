@@ -1,0 +1,37 @@
+# Управляемый CI полигона delivery-engine-lab.
+# Результат задаётся содержимым PR, а не случайностью:
+#   - любой файл в папке work/, где есть строка CI-FAIL, делает проверку красной;
+#   - длительность «сборки» берётся из переменной CI_SLEEP_SECONDS (по умолчанию 20 с).
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group: # нужен для сценариев с merge queue
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: ci # именно это имя указано как обязательная проверка в правилах ветки
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Simulate build
+        env:
+          CI_SLEEP_SECONDS: ${{ vars.CI_SLEEP_SECONDS || '20' }}
+        run: |
+          echo "Simulating a build: sleeping ${CI_SLEEP_SECONDS}s"
+          sleep "${CI_SLEEP_SECONDS}"
+
+      - name: Check failure markers
+        run: |
+          if [ -d work ] && grep -rlF 'CI-FAIL' work/; then
+            echo "::error::Found CI-FAIL marker in the files listed above"
+            exit 1
+          fi
+          echo "No CI-FAIL markers: build is green"
